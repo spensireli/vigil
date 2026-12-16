@@ -10,8 +10,9 @@ change back.
 ``record`` joins the caller's transaction, so a trail failure rolls the action
 back. ``safety`` is for an action that goes ahead regardless (late hold).
 ``refused`` and ``sign_in_failed`` commit on their own session, because the
-request transaction rolls back with the 401 or 403 they precede, and they
-never turn that refusal into a different error.
+request transaction rolls back with the refusal. If that transaction already
+holds the audit lock, ``refused`` defers its write until after rollback. Audit
+failures do not turn a refusal into a different error.
 
 Never pass a secret, a password, a token, a hash of one, an MFA secret, a
 recovery code or a credential label.
@@ -24,13 +25,14 @@ import json
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import partial
 from typing import Any, Optional
 
 from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 
 from core.audit import trail
-from core.storage.unit_of_work import unit_of_work
+from core.storage.unit_of_work import defer_until_rollback, unit_of_work
 
 logger = logging.getLogger(__name__)
 
@@ -115,8 +117,27 @@ def safety(
     return trail.append_or_hold(payload(action, **fields), **_beside(beside))
 
 
-def refused(action: str, beside: Optional[dict] = None, **fields: Any) -> None:
-    """A denial, committed on its own; the refusal stands if this fails."""
+def refused(
+    action: str,
+    beside: Optional[dict] = None,
+    *,
+    request_session: Optional[Session] = None,
+    **fields: Any,
+) -> None:
+    """Commit a denial separately; pass the request session if it can hold the trail."""
+    write = partial(_write_refusal, action, beside, **fields)
+    if isinstance(request_session, Session) and trail.holds_trail_lock(request_session):
+        if not defer_until_rollback(request_session, write):
+            # A caller-owned transaction has no rollback hook. Do not wait
+            # for its lock from another connection while the caller waits on us.
+            logger.error(
+                "audit trail could not defer %s without an owning unit of work", action
+            )
+        return
+    write()
+
+
+def _write_refusal(action: str, beside: Optional[dict], **fields: Any) -> None:
     try:
         with unit_of_work() as session:
             record(session, action, beside, **fields)

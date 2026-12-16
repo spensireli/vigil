@@ -253,7 +253,11 @@ def put_sso_settings(
 
     def refuse(status: int, reason: str):
         trail_events.refused(
-            "sso_settings.refused", actor=user.principal_id, reason=reason, **changes
+            "sso_settings.refused",
+            request_session=session,
+            actor=user.principal_id,
+            reason=reason,
+            **changes,
         )
         raise HTTPException(status_code=status, detail=reason)
 

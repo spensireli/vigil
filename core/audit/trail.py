@@ -24,6 +24,7 @@ from typing import Any, Optional
 
 from alembic.util import CommandError
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +140,23 @@ def _beside(beside: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
+_TRAIL_LOCK_TX = "audit_trail_lock_transaction"
+
+
+def _note_trail_lock(session) -> None:
+    if isinstance(session, Session):
+        session.info[_TRAIL_LOCK_TX] = session.get_transaction()
+
+
+def holds_trail_lock(session: Session) -> bool:
+    """Whether this ORM session's current outer transaction took the lock.
+
+    May conservatively return true after a savepoint rollback released it.
+    """
+    transaction = session.get_transaction()
+    return transaction is not None and session.info.get(_TRAIL_LOCK_TX) is transaction
+
+
 def _insert(session, payload, occurred_at, late, beside) -> Entry:
     _check(payload, beside)
     row = session.execute(
@@ -150,6 +168,8 @@ def _insert(session, payload, occurred_at, late, beside) -> Entry:
             **_beside(beside),
         },
     ).one()
+    # The insert trigger takes the transaction-scoped lock.
+    _note_trail_lock(session)
     return Entry(row[0], row[1])
 
 
@@ -407,6 +427,7 @@ def _lock(session) -> None:
     """The trail lock, before any window row: append takes it after, and the
     opposite order deadlocks with a transaction that appended first."""
     session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK})
+    _note_trail_lock(session)
 
 
 def _now(session) -> datetime:

@@ -19,12 +19,26 @@ commits or rolls back, so a write's durability depends on scattered inline
 lifecycle and gives writes a real transaction boundary.
 """
 
+import logging
+from collections.abc import Callable
 from contextlib import contextmanager
 from typing import Generator, Optional
 
 from sqlalchemy.orm import Session
 
 from core.storage.connection import get_db_session
+
+logger = logging.getLogger(__name__)
+_AFTER_ROLLBACK = "unit_of_work_after_rollback"
+
+
+def defer_until_rollback(session: Session, callback: Callable[[], None]) -> bool:
+    """Queue best-effort work after the owning unit rolls back and closes."""
+    callbacks = session.info.get(_AFTER_ROLLBACK)
+    if callbacks is None:
+        return False
+    callbacks.append(callback)
+    return True
 
 
 @contextmanager
@@ -57,11 +71,22 @@ def unit_of_work(
         return
 
     session = get_db_session()
+    callbacks: list[Callable[[], None]] = []
+    session.info[_AFTER_ROLLBACK] = callbacks
+    rolled_back = False
     try:
         yield session
         session.commit()
     except Exception:
         session.rollback()
+        rolled_back = True
         raise
     finally:
+        session.info.pop(_AFTER_ROLLBACK, None)
         session.close()
+        if rolled_back:
+            for callback in callbacks:
+                try:
+                    callback()
+                except Exception:  # noqa: BLE001 - keep the original error
+                    logger.exception("unit of work callback after rollback failed")
