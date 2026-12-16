@@ -378,12 +378,12 @@
 ## 1.5.0 (2026-12-16)
 
 ## What's Changed
-* Settings shows each served route's request-shape profile and what Vigil learned; an admin can pin, set, discard and clear in a site layer upgrades never write by @vigil-factory[bot] in https://github.com/Vigil-SOC/vigil/pull/6386
-* SIEM searches declare the time bounds they read, refuse a bound past the close, and type their failures by @vigil-factory[bot] in https://github.com/Vigil-SOC/vigil/pull/6413
-* End a hunt, root-cause, adjudicate or compose run that no worker holds or that overran its wall limit by @vigil-factory[bot] in https://github.com/Vigil-SOC/vigil/pull/6419
-* Defender vulnerability read: run its search through Microsoft Graph before the old API is turned off by @vigil-factory[bot] in https://github.com/Vigil-SOC/vigil/pull/6441
-* Coverage, By layer: pick a crown jewel and read its administrator paths by @vigil-factory[bot] in https://github.com/Vigil-SOC/vigil/pull/6444
-* A parent's ending ends its open child runs, as abandoned with cause "parent ended" by @vigil-factory[bot] in https://github.com/Vigil-SOC/vigil/pull/6416
+* Settings shows each served route's request-shape profile and what Vigil learned; an admin can pin, set, discard and clear in a site layer upgrades never write — requested by @craig-dt (epic #6328) in https://github.com/Vigil-SOC/vigil/pull/6386
+* SIEM searches declare the time bounds they read, refuse a bound past the close, and type their failures — requested by @craig-dt (epic #6289) in https://github.com/Vigil-SOC/vigil/pull/6413
+* End a hunt, root-cause, adjudicate or compose run that no worker holds or that overran its wall limit — requested by @craig-dt (epic #6299) in https://github.com/Vigil-SOC/vigil/pull/6419
+* Defender vulnerability read: run its search through Microsoft Graph before the old API is turned off — requested by @krmayankb in https://github.com/Vigil-SOC/vigil/pull/6441
+* Coverage, By layer: pick a crown jewel and read its administrator paths — requested by @krmayankb (epic #6434) in https://github.com/Vigil-SOC/vigil/pull/6444
+* A parent's ending ends its open child runs, as abandoned with cause "parent ended" — requested by @craig-dt (epic #6299) in https://github.com/Vigil-SOC/vigil/pull/6416
 
 
 **Full Changelog**: https://github.com/Vigil-SOC/vigil/compare/v1.4.0...v1.5.0
