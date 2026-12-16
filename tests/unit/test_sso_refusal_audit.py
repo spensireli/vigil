@@ -18,6 +18,35 @@ from core.storage import unit_of_work as db
 from services.api.routers import sso
 
 
+def test_prohibited_secret_write_does_not_lock_settings(monkeypatch):
+    read = Mock(
+        return_value=(
+            sso_settings.Stored(sso_settings.SsoSettings(), 0, None, None),
+            False,
+        )
+    )
+    refused = Mock()
+    set_secret = Mock()
+    monkeypatch.setattr(sso_settings, "read_row", read)
+    monkeypatch.setattr(trail_events, "refused", refused)
+    monkeypatch.setattr(sso, "set_secret", set_secret)
+    monkeypatch.setenv("VIGIL_DIR_EPHEMERAL", "1")
+    session = Mock()
+
+    with pytest.raises(HTTPException) as raised:
+        _save(session)
+
+    assert raised.value.status_code == 500
+    assert raised.value.detail == sso.SECRET_WRITE_REFUSED_DETAIL
+    read.assert_called_once_with(session, lock=False)
+    session.get.assert_not_called()
+    set_secret.assert_not_called()
+    refused.assert_called_once()
+    assert refused.call_args.args == ("sso_settings.refused",)
+    assert refused.call_args.kwargs["client_secret_changed"] is True
+    assert "test-secret" not in str(refused.call_args)
+
+
 def _save(session):
     return sso.put_sso_settings(
         sso.SsoSettingsIn(client_secret=SecretStr("test-secret")),

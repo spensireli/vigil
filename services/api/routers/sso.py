@@ -40,7 +40,13 @@ from core.auth.permissions import (
 )
 from core.config import get_settings
 from core.routing import Auth, RouterMeta, UnitOfWorkSession
-from core.secrets import get_secret, secret_write_failure_detail, set_secret
+from core.secrets import (
+    SECRET_WRITE_REFUSED_DETAIL,
+    get_secret,
+    secret_write_failure_detail,
+    secret_writes_refused,
+    set_secret,
+)
 from core.storage.models import DirectoryPending, Role, SignIn, SystemConfig, User
 from core.storage.schemas.base import OptDateTime
 from core.time import utcnow
@@ -215,12 +221,14 @@ def put_sso_settings(
             headers={"ETag": _etag(current.version)},
         )
 
-    # The row stays locked until this request ends.
-    old, found = sso_settings.read_row(session, lock=True)
+    secret = body.client_secret.get_secret_value().strip() if body.client_secret else ""
+    write_prohibited = bool(secret) and secret_writes_refused()
+    # A policy refusal never writes settings. Read without locking to preserve
+    # the version check and capture the attempted change in the refusal audit.
+    old, found = sso_settings.read_row(session, lock=not write_prohibited)
     if old.version != expected:
         return stale()
 
-    secret = body.client_secret.get_secret_value().strip() if body.client_secret else ""
     new = sso_settings.SsoSettings(
         enabled=body.enabled,
         discovery_url=body.discovery_url.strip(),
@@ -260,6 +268,9 @@ def put_sso_settings(
             **changes,
         )
         raise HTTPException(status_code=status, detail=reason)
+
+    if write_prohibited:
+        refuse(500, SECRET_WRITE_REFUSED_DETAIL)
 
     # Every role a group could grant, and the default, must be one the caller could assign by hand.
     # While sync is on the mapping save is the only writer of those lines, and a
