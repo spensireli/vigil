@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Popup, TextInput } from '../../shared/ui'
+import { parseSkillImportSource } from './skillImportSource'
 import {
   skillsApi,
   type ApiSkillRepoPreview,
@@ -72,7 +73,7 @@ export function SkillImportDialog({
   onInstalled: (result: ApiSkillUpload, label: string) => void
 }) {
   const [source, setSource] = useState('')
-  const [read, setRead] = useState<{ source: string; preview: ApiSkillRepoPreview } | null>(null)
+  const [read, setRead] = useState<{ source: string; preview: ApiSkillRepoPreview; pastedCommand: boolean } | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState<'read' | 'install' | 'scan' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -81,15 +82,25 @@ export function SkillImportDialog({
   const readRepo = () => {
     const text = source.trim()
     if (!text) return
-    setBusy('read')
     setError(null)
     setRead(null)
     setScan(null)
+    let command: ReturnType<typeof parseSkillImportSource>
+    try {
+      command = parseSkillImportSource(text)
+    } catch (e) {
+      setError(errText(e, 'Could not read the pasted command'))
+      return
+    }
+    const { repo, selected, pastedCommand } = command
+    setBusy('read')
     skillsApi
-      .previewRepo(text)
+      .previewRepo(repo)
       .then((preview) => {
-        setRead({ source: text, preview })
-        setPicked(new Set(preview.skills.filter((s) => !s.problem).map((s) => s.name)))
+        setRead({ source: repo, preview, pastedCommand })
+        const choices = preview.skills.filter((s) => !s.problem && (!selected || selected.includes(s.name)))
+        setPicked(new Set(choices.map((s) => s.name)))
+        if (selected && choices.length === 0) setError('No installable skill matched the pasted --skill option. You can choose from the list below.')
       })
       .catch((e) => setError(errText(e, 'Could not read the repo')))
       .finally(() => setBusy(null))
@@ -143,15 +154,8 @@ export function SkillImportDialog({
     : ''
 
   return (
-    <Popup open onClose={onClose} title="Import skills" width={560}>
+    <Popup open onClose={onClose} title="Add skills" width={560}>
       <div className="flex flex-col gap-4">
-        <div className="field">
-          <span className="field-label">From a file</span>
-          <div className="flex items-center gap-3">
-            <button type="button" className="btn ghost" onClick={onChooseFile}>Choose SKILL.md or zip</button>
-            <span className="field-hint">A zip can hold several skills.</span>
-          </div>
-        </div>
         <form
           className="field"
           onSubmit={(e) => {
@@ -159,14 +163,14 @@ export function SkillImportDialog({
             readRepo()
           }}
         >
-          <span className="field-label">From a git repo</span>
+          <span className="field-label">Repository or install command</span>
           <div className="flex items-center gap-2">
             <TextInput
               className="grow"
               value={source}
               onChange={(e) => setSource(e.target.value)}
-              placeholder="owner/repo, or an https link"
-              aria-label="Repo"
+              placeholder="owner/repo, HTTPS link, or npx skills add …"
+              aria-label="Repository or install command"
               autoComplete="off"
               spellCheck={false}
             />
@@ -174,8 +178,16 @@ export function SkillImportDialog({
               {busy === 'read' ? 'Reading…' : 'Read repo'}
             </button>
           </div>
-          <span className="field-hint">Add @name for a branch or tag. Only hosts your admin allows are read.</span>
+          <span className="field-hint">Paste a Git or Claude marketplace repo, or a command like <code>npx skills@latest add owner/repo</code>. Vigil reads the repo; it doesn’t run the command or install plugin hooks or tools.</span>
         </form>
+        <div className="field">
+          <span className="field-label">From a file</span>
+          <div className="flex items-center gap-3">
+            <button type="button" className="btn ghost" onClick={onChooseFile}>Choose SKILL.md or zip</button>
+            <span className="field-hint">A zip can hold several skills.</span>
+          </div>
+        </div>
+        {read?.pastedCommand && <p className="text-xs text-tx-2">The command’s <code>-a</code> target is only for CLI installs. You’re adding the selected skills to Vigil’s library.</p>}
         {read && scan && (
           <section className="sk-pick" aria-label="Scan results">
             <span className="sk-scan-legend">

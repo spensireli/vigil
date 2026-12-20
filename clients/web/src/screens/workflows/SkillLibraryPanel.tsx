@@ -74,7 +74,7 @@ export function SkillLibraryPanel({
             <span className="vg-skill-foot-end">
               <button type="button" className="vg-side-btn" onClick={onClose}>Close</button>
               {canWrite && (
-                <button type="button" className="vg-side-btn" disabled={!!managedText} title={managedText} onClick={() => setDeleting(true)}>Delete library</button>
+                <button type="button" className="vg-side-btn" disabled={!!managedText} title={managedText} onClick={() => setDeleting(true)}>Delete source</button>
               )}
             </span>
           </div>

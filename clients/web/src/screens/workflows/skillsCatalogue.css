@@ -1,0 +1,82 @@
+/* Installed skills and their sources use the same quiet rows. */
+.sk-catalogue { display: grid; gap: 12px; padding: 16px 22px 48px; min-width: 0; }
+.sk-catalogue-nav, .sk-catalogue-tools, .sk-source-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sk-catalogue-nav { justify-content: space-between; }
+.sk-catalogue-switch {
+  display: inline-flex; align-items: center; gap: 3px; width: fit-content;
+  padding: 3px; border: 1px solid var(--ln0); border-radius: 10px; background: var(--bg1);
+}
+.sk-catalogue-switch button {
+  border: 1px solid transparent; border-radius: 7px; padding: 5px 9px;
+  background: transparent; color: var(--tx2); cursor: pointer; font-size: 12px; font-weight: 600;
+}
+.sk-catalogue-switch button[aria-pressed='true'] { background: var(--bg3); border-color: var(--ln0); color: var(--tx0); }
+.sk-catalogue-switch button > span { margin-left: 3px; font-variant-numeric: tabular-nums; color: var(--tx2); }
+.sk-catalogue-search { display: flex; position: relative; align-items: center; flex: 1 1 180px; max-width: 360px; min-width: 0; }
+.sk-catalogue-search > svg { position: absolute; inset-inline-start: 10px; color: var(--tx2); pointer-events: none; }
+.sk-catalogue-search > input { padding-inline-start: 31px; }
+.sk-catalogue-filter { flex: 0 1 145px; min-width: 105px; }
+.sk-catalogue-list {
+  padding: 0; margin: 0; list-style: none;
+  background: var(--bg1); border: 1px solid var(--ln0); border-radius: 12px;
+}
+.sk-installed-groups { display: grid; gap: 8px; min-width: 0; }
+.sk-installed-group { min-width: 0; border: 1px solid var(--ln0); border-radius: 12px; background: var(--bg1); }
+.sk-installed-group > summary {
+  display: flex; align-items: center; gap: 10px; list-style: none;
+  min-width: 0; padding: 10px 14px; border-radius: inherit; cursor: pointer; color: var(--tx2);
+}
+.sk-installed-group > summary::-webkit-details-marker { display: none; }
+.sk-installed-group > summary:hover { background: var(--bg2); }
+.sk-installed-group > summary > svg { flex-shrink: 0; }
+.sk-installed-group[open] > summary { border-radius: 11px 11px 0 0; }
+.sk-installed-group[open] > summary > svg { transform: rotate(90deg); }
+.sk-installed-group > .sk-catalogue-list { border: 0; border-top: 1px solid var(--ln0); border-radius: 0 0 11px 11px; }
+.sk-installed-group .sk-catalogue-row:first-child { border-top-left-radius: 0; border-top-right-radius: 0; }
+.sk-installed-group .sk-catalogue-item { padding-inline-start: 25px; }
+.sk-group-count { flex-shrink: 0; font-size: 11px; white-space: nowrap; }
+.sk-catalogue-row { display: flex; align-items: center; min-width: 0; padding: 0 8px; }
+.sk-catalogue-row + .sk-catalogue-row { border-top: 1px solid var(--ln0); }
+.sk-catalogue-row:focus-within, .sk-catalogue-row:hover { background: var(--bg2); }
+.sk-catalogue-row:first-child { border-radius: 11px 11px 0 0; }
+.sk-catalogue-row:last-child { border-radius: 0 0 11px 11px; }
+.sk-catalogue-row:only-child { border-radius: 11px; }
+.sk-catalogue-item {
+  display: flex; flex: 1 1 auto; align-items: center; gap: 10px; padding: 10px 6px;
+  border: 0; border-radius: 6px; color: var(--tx2); background: transparent;
+  text-align: left; min-width: 0;
+}
+button.sk-catalogue-item { cursor: pointer; }
+.sk-catalogue-icon {
+  flex: 0 0 30px; height: 30px; display: grid; place-items: center;
+  border: 1px solid var(--ln0); background: var(--bg2); border-radius: 8px; color: var(--tx2);
+}
+.sk-catalogue-label { display: grid; flex: 1 1 0; gap: 2px; min-width: 0; }
+.sk-catalogue-label strong { font-size: 13px; font-weight: 650; color: var(--tx0); overflow-wrap: anywhere; }
+.sk-catalogue-description, .sk-catalogue-detail { font-size: 12px; color: var(--tx2); }
+.sk-catalogue-description { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-catalogue-detail { overflow-wrap: anywhere; }
+.sk-catalogue-item > .chip { flex-shrink: 0; }
+.sk-catalogue-item > svg, .sk-catalogue-delete { flex-shrink: 0; }
+.sk-attention { color: var(--fair); }
+.sk-catalogue .sk-attention.chip { color: var(--fair); }
+.sk-source-head { justify-content: space-between; }
+.sk-source-head p, .sk-source-note { margin: 0; color: var(--tx2); font-size: 12px; line-height: 1.5; }
+.sk-source-head p { flex: 1 1 230px; }
+.sk-source-row { flex-wrap: wrap; gap: 6px 10px; }
+.sk-source-row .sk-catalogue-item { flex: 1 1 210px; }
+.sk-source-state { display: grid; gap: 2px; color: var(--tx2); font-size: 12px; padding: 5px 6px; }
+.sk-source-state time { font-size: 11px; }
+.sk-source-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px 0; }
+.sk-source-preview { border: 1px dashed var(--ln1); border-radius: 12px; padding: 10px; }
+.sk-source-preview-head { margin: 0 0 8px; }
+.sk-preview-change { display: grid; gap: 4px; padding: 10px 12px; font-size: 12px; color: var(--tx2); }
+.sk-preview-change strong { color: var(--tx0); }
+@media (max-width: 600px) {
+  .sk-catalogue { padding-inline: 12px; }
+  .sk-catalogue-item { gap: 7px; }
+  .sk-catalogue-icon { flex-basis: 26px; height: 26px; }
+  .sk-installed-group > summary { gap: 6px; padding-inline: 9px; }
+  .sk-installed-group .sk-catalogue-item { padding-inline-start: 10px; }
+  .sk-source-row { padding-bottom: 5px; }
+}

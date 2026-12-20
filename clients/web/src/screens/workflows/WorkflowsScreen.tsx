@@ -1,4 +1,4 @@
-import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Icon } from '../../shared/icons'
 import { InfoTip } from '../../shared/InfoTip'
@@ -7,7 +7,7 @@ import { ago } from '../supervisory/words'
 import { LevelBadge } from '../../shared/LevelBadge'
 import { EmptyState, Popup, TextInput, Toggle, activateOnKey } from '../../shared/ui'
 import { Markdown } from '../../shared/Markdown'
-import { type Workflow, type AgentTemplate, type Skill, prettyHandle, skillUsageText } from '../../data/appData'
+import { type Workflow, type AgentTemplate, type Skill, prettyHandle } from '../../data/appData'
 import { useWorkflows, useAgents, useAgentMeta, AgentRowsProvider, useSkills, workflowsOffered, modelSource, type Phase } from './useWorkflowsData'
 import { TITLES } from '../../data/data'
 import { approvalsApi, configApi, workflowApi, type DecoyCoverage, type DecoyPath, type DeclaredDecoy, type InsiderLeads, type InsiderLeadsRead, type LeadList, type LeadOutcome, type LeadYieldRow, type LeadCounts, type DecoyYieldRow, type DecoyTest, type DecoySteps, type DecoyPlace, type DecoyReader, type DecoyStep, agentsApi, findingsApi, casesApi, detectionEngineeringApi, type GeneratedDraft, type HuntDetections as HuntDetectionsRead, type ReplayReport } from '../../services/api'
@@ -18,6 +18,7 @@ import { AgentDrawer } from './AgentDrawer'
 import { AgentBuilder } from './AgentBuilder'
 import { SkillDeleteModal, SkillDrawer } from './SkillDrawer'
 import { SkillLibraryPanel } from './SkillLibraryPanel'
+import { SkillsCatalogue } from './SkillsCatalogue'
 import { SkillImportDialog } from './SkillImportDialog'
 import { skillsApi, skillsManagedText } from '../../services/skillsApi'
 import { useAuth } from '../../contexts/AuthContext'
@@ -4752,43 +4753,6 @@ function AgentDeleteModal({ agent, onClose, onDeleted }: { agent: AgentTemplate;
 }
 
 const SKILL_GRANT_INFO = 'Each of these is offered the whole library, not a chosen set. Every workflow run except playbooks is also offered the skills you add, beside the built-in ones its kind uses. How much each skill is used is on its card.'
-const SKILL_USAGE_INFO = 'Reads of the skill body by an agent, counted over the last 7 days. Reads of a supporting file do not count again.'
-
-// The card's usage line (#1560): skill reads are recorded now, so this
-// renders the 7-day counts the API returns.
-function SkillUsage({ skill, align }: { skill: Skill; align: 'start' | 'end' }) {
-  return (
-    <span className="sk-usage">
-      {skillUsageText(skill.reads7d, skill.agents7d)}
-      <InfoTip label={SKILL_USAGE_INFO} text={SKILL_USAGE_INFO} align={align} />
-    </span>
-  )
-}
-
-// Skills installed from one repo folder at one ref share a card; a lone one stays a plain card.
-type SkillCard = { kind: 'skill'; skill: Skill } | { kind: 'library'; key: string; skills: Skill[] }
-
-function groupSkillCards(rows: Skill[]): SkillCard[] {
-  const key = (s: Skill) => (s.library ? JSON.stringify([s.library.label, s.library.ref, s.library.path]) : null)
-  const groups = new Map<string, Skill[]>()
-  for (const s of rows) {
-    const k = key(s)
-    if (k) groups.set(k, [...(groups.get(k) ?? []), s])
-  }
-  const out: SkillCard[] = []
-  const placed = new Set<string>()
-  for (const s of rows) {
-    const k = key(s)
-    const members = k ? groups.get(k)! : []
-    if (!k || members.length < 2) out.push({ kind: 'skill', skill: s })
-    else if (!placed.has(k)) {
-      placed.add(k)
-      out.push({ kind: 'library', key: k, skills: members })
-    }
-  }
-  return out
-}
-
 function SkillsTab({ feed, workflows, agents }: { feed: Feed<Skill>; workflows: Feed<Workflow>; agents: ReturnType<typeof useAgents> }) {
   const { rows, phase, error, reload } = feed
   // Saving, importing and deleting answer 403 without it.
@@ -4796,8 +4760,7 @@ function SkillsTab({ feed, workflows, agents }: { feed: Feed<Skill>; workflows: 
   const [editName, setEditName] = useOpenItem('skill', 'skills')
   const [building, setBuilding] = useState(false)
   const [deleteSkill, setDeleteSkill] = useState<Skill | null>(null)
-  const [deleteLibrary, setDeleteLibrary] = useState<Skill | null>(null)
-  const [libraryKey, setLibraryKey] = useState<string | null>(null)
+  const [openLibrary, setOpenLibrary] = useState<Skill[] | null>(null)
   const [importing, setImporting] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   // One line under the bar: the import's error, or which skills a zip of several installed
@@ -4808,11 +4771,9 @@ function SkillsTab({ feed, workflows, agents }: { feed: Feed<Skill>; workflows: 
     ? workflowsOffered(workflows.rows, agents.grants)
     : null
   const offeredText = offered === null ? '…' : offered.join(', ')
-  const cards = useMemo(() => groupSkillCards(rows), [rows])
   // Skills under the declared directory change by commit there; every write control is off with this reason.
   const managed = rows.find((r) => r.managed)?.managed ?? null
   const managedText = managed ? skillsManagedText(managed) : undefined
-  const openLibrary = cards.find((c): c is Extract<SkillCard, { kind: 'library' }> => c.kind === 'library' && c.key === libraryKey)
 
   const importFile = (file: File | undefined) => {
     if (!file) return
@@ -4836,7 +4797,7 @@ function SkillsTab({ feed, workflows, agents }: { feed: Feed<Skill>; workflows: 
     <>
       <div className="sk-bar flex items-center gap-3 px-[22px] pt-[14px]">
         <div className="flex-1 min-w-0">
-          <span className="block text-[12px] leading-[1.45] text-tx-3">A skill is a folder with a SKILL.md file: when to use it, the steps, and any scripts. Agents read the skills they are given. Editing one saves a new version.</span>
+          <span className="block text-[12px] leading-[1.45] text-tx-3">Add reusable instructions for your agents, or manage the skills they already have.</span>
           <span className="sk-offered" title={`Every skill is offered to: ${offeredText}`}>
             Every skill is offered to:
             <InfoTip label={SKILL_GRANT_INFO} text={SKILL_GRANT_INFO} align="start" />
@@ -4846,8 +4807,8 @@ function SkillsTab({ feed, workflows, agents }: { feed: Feed<Skill>; workflows: 
         {canWrite && (
           <>
             <input ref={fileInput} type="file" accept=".md,.zip" hidden aria-label="Skill file" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = '' }} />
-            <button className="btn ghost h-[34px] rounded-[10px] font-semibold shrink-0" disabled={phase !== 'ready' || importing || !!managed} title={managedText} style={{ borderColor: 'var(--ln2)', color: 'var(--tx0)', opacity: phase === 'ready' && !importing && !managed ? 1 : 0.5 }} onClick={() => setImportOpen(true)}><Icon name="upload" /> {importing ? 'Importing…' : 'Import'}</button>
-            <button className="btn primary h-[34px] rounded-[10px] font-semibold" disabled={phase !== 'ready' || !!managed} title={managedText} onClick={() => setBuilding(true)}><Icon name="sparkle" /> Build a skill</button>
+            <button className="btn ghost shrink-0" disabled={phase !== 'ready' || !!managed} title={managedText} onClick={() => setBuilding(true)}><Icon name="sparkle" /> Build a skill</button>
+            <button className="btn primary shrink-0" disabled={phase !== 'ready' || importing || !!managed} title={managedText} onClick={() => setImportOpen(true)}><Icon name="plus" /> {importing ? 'Importing…' : 'Add skills'}</button>
           </>
         )}
       </div>
@@ -4861,71 +4822,17 @@ function SkillsTab({ feed, workflows, agents }: { feed: Feed<Skill>; workflows: 
       )}
       {phase === 'loading' && <StateMsg><EmptyState loading compact icon="sparkle" title="Loading skills…" /></StateMsg>}
       {phase === 'error' && <StateMsg><EmptyState error icon="alert" title="Couldn’t load skills" body={error} primary={{ label: 'Retry', onClick: reload, icon: 'refresh' }} /></StateMsg>}
-      {phase === 'ready' && rows.length === 0 && <StateMsg><EmptyState icon="sparkle" title="No skills found" body="Add skill files to the repository or the mounted skills directory and refresh." primary={{ label: 'Refresh', onClick: reload, icon: 'refresh' }} /></StateMsg>}
-      {phase === 'ready' && rows.length > 0 && (
-        <div className="grid gap-x-5 gap-y-[26px] px-[22px] pt-4 pb-24 [grid-template-columns:repeat(4,minmax(0,1fr))]">
-          {cards.map((c, i) => {
-            // the last of the four columns opens its popover leftwards to stay on screen
-            const align = i % 4 === 3 ? 'end' : 'start'
-            if (c.kind === 'library') {
-              const first = c.skills[0]
-              const lib = first.library!
-              const heldCount = c.skills.filter((m) => m.held).length
-              // Agents are counted per skill, so the library shows the busiest skill's count, not a sum.
-              const usage: Skill = { ...first, reads7d: c.skills.reduce((n, m) => n + m.reads7d, 0), agents7d: Math.max(...c.skills.map((m) => m.agents7d)) }
-              const names = c.skills.map((m) => m.name).join(', ')
-              return (
-                <div className="sk-card sk-custom sk-lib" key={c.key}>
-                  <button type="button" className="sk-open" aria-label={`Open ${lib.label}`} onClick={() => setLibraryKey(c.key)}>
-                    <span className="sk-folder" aria-hidden="true">
-                      <span className="sk-ghost g1" />
-                      {c.skills.length >= 3 && <span className="sk-ghost g2" />}
-                      <span className="sk-tab" />
-                      <span className="sk-back" />
-                      <span className="sk-paper"><span className="sk-paper-name">SKILL.md</span><i /><i /><i /></span>
-                      <span className="sk-flap"><span className="sk-origin" title={heldCount > 0 ? 'Held: agents cannot use these skills until their scan clears them or someone approves them. Open the library to see which.' : undefined}>{heldCount > 0 ? `Held · ${heldCount}` : 'Yours'}</span><span className="sk-files">{c.skills.length} skills</span></span>
-                    </span>
-                    <span className="sk-text">
-                      <span className="sk-name" title={lib.label}>{lib.label}</span>
-                      <span className="sk-desc" title={names}>{names}</span>
-                    </span>
-                  </button>
-                  <div className="sk-meta">
-                    <SkillUsage skill={usage} align={align} />
-                    {managed
-                      ? <span className="sk-ro" title={managedText}>Managed</span>
-                      : canWrite && <button className="btn ghost" onClick={() => setDeleteLibrary(first)}>Delete</button>}
-                  </div>
-                </div>
-              )
-            }
-            const s = c.skill
-            return (
-              <div className={`sk-card${s.bundled ? '' : ' sk-custom'}`} key={s.id}>
-                <button type="button" className="sk-open" aria-label={`Edit ${s.name}`} onClick={() => setEditName(s.name)}>
-                  <span className="sk-folder" aria-hidden="true">
-                    <span className="sk-tab" />
-                    <span className="sk-back" />
-                    <span className="sk-paper"><span className="sk-paper-name">SKILL.md</span><i /><i /><i /></span>
-                    <span className="sk-flap"><span className="sk-origin" title={s.held ? 'Held: agents cannot use this skill until its scan clears it or someone approves it. Open it for the scan.' : undefined}>{s.bundled ? 'Built in' : s.held ? 'Held' : 'Yours'}</span><span className="sk-files">{s.fileCount} {s.fileCount === 1 ? 'file' : 'files'}</span></span>
-                  </span>
-                  <span className="sk-text">
-                    <span className="sk-name" title={s.name}>{s.name}</span>
-                    <span className="sk-desc" title={s.desc}>{s.desc}</span>
-                  </span>
-                </button>
-                <div className="sk-meta">
-                  <SkillUsage skill={s} align={align} />
-                  {s.bundled
-                    ? <span className="sk-ro">Read-only</span>
-                    : managed
-                      ? <span className="sk-ro" title={managedText}>Managed</span>
-                      : canWrite && <button className="btn ghost" onClick={() => setDeleteSkill(s)}>Delete</button>}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+      {(phase === 'ready' || (phase === 'loading' && rows.length > 0)) && (
+        <SkillsCatalogue
+          rows={rows}
+          canWrite={canWrite && phase === 'ready' && !importing}
+          managed={!!managed}
+          onAdd={() => setImportOpen(true)}
+          onOpenSkill={(skill) => setEditName(skill.name)}
+          onOpenSource={setOpenLibrary}
+          onDeleteSkill={setDeleteSkill}
+          onChanged={reload}
+        />
       )}
       {(editName || building) && (
         <SkillDrawer
@@ -4949,19 +4856,11 @@ function SkillsTab({ feed, workflows, agents }: { feed: Feed<Skill>; workflows: 
       )}
       {openLibrary && !editName && (
         <SkillLibraryPanel
-          skills={openLibrary.skills}
+          skills={openLibrary}
           canWrite={canWrite}
-          onClose={() => setLibraryKey(null)}
-          onOpenSkill={(name) => { setLibraryKey(null); setEditName(name) }}
-          onChanged={() => { setLibraryKey(null); reload() }}
-        />
-      )}
-      {deleteLibrary && (
-        <SkillDeleteModal
-          skill={deleteLibrary}
-          wholeLibrary
-          onClose={() => setDeleteLibrary(null)}
-          onDeleted={() => { setDeleteLibrary(null); reload() }}
+          onClose={() => setOpenLibrary(null)}
+          onOpenSkill={(name) => { setOpenLibrary(null); setEditName(name) }}
+          onChanged={() => { setOpenLibrary(null); reload() }}
         />
       )}
       {deleteSkill && (

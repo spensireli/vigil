@@ -1581,7 +1581,7 @@
   box-shadow: -16px 0 40px var(--shadow);
 }
 
-/* Right-hand drawers (skill, agent) */
+/* Right-hand drawers and shared skill editor fields */
 .vg-side-scrim {
   position: fixed;
   top: var(--vg-top); /* below the header and nav, as the board's drawer sits under the nav */
@@ -1679,7 +1679,7 @@ input.vg-side-input {
   color: var(--tx0);
 }
 
-.vg-side-panel .vg-skill-file {
+:is(.vg-side-panel, .sk-editor) .vg-skill-file {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1695,11 +1695,11 @@ input.vg-side-input {
   cursor: pointer;
 }
 
-.vg-side-panel .vg-skill-file:hover {
+:is(.vg-side-panel, .sk-editor) .vg-skill-file:hover {
   background: var(--bg3);
 }
 
-.vg-side-panel .vg-skill-file[aria-current='true'] {
+:is(.vg-side-panel, .sk-editor) .vg-skill-file[aria-current='true'] {
   border-color: var(--ln1);
 }
 
@@ -1737,6 +1737,8 @@ input.vg-side-input {
   gap: 8px;
   margin-left: auto;
 }
+
+.sk-editor .vg-skill-foot-end { flex-wrap: wrap; justify-content: flex-end; }
 
 .vg-side-btn {
   display: inline-flex;

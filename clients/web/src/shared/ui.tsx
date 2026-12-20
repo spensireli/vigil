@@ -115,6 +115,7 @@ export function Popup({
   title,
   children,
   width = 560,
+  centered = false,
   dismissible = true,
 }: {
   open: boolean
@@ -124,6 +125,8 @@ export function Popup({
   // A number is pixels; a string is any CSS width. .modal's max-width keeps it inside
   // the viewport either way.
   width?: number | string
+  /** Vertically center an editor; ordinary dialogs use the shared top inset. */
+  centered?: boolean
   // false: only the dialog's own buttons close it (a step the person must finish)
   dismissible?: boolean
 }) {
@@ -160,7 +163,7 @@ export function Popup({
   if (!open) return null
   return (
     <OverlayPortal>
-      <div className="modal-overlay" onClick={dismissible ? onClose : undefined}>
+      <div className={`modal-overlay${centered ? ' modal-overlay-centered' : ''}`} onClick={dismissible ? onClose : undefined}>
         <div
           ref={panelRef}
           className="modal"

@@ -24,7 +24,7 @@ import {
   Toggle,
 } from '../../shared/ui'
 import { LevelBadge } from '../../shared/LevelBadge'
-import { useBifrostProviders, useProviderModels, bifrostError } from './useBifrost'
+import { type useBifrostProviders, useProviderModels, bifrostError } from './useBifrost'
 import {
   bifrostApi,
   keyRefusal,
@@ -53,6 +53,8 @@ import {
 import './aiModels.css'
 
 export const KEYS_CARD_ID = 'ai-keys'
+
+const OTHER_BUILT_IN = '__other__'
 
 // Only the two outcomes a check actually decided are a level: routable is
 // Good, rejected is Poor. A probe that could not run is a chip, never Fair,
@@ -100,9 +102,14 @@ interface AiProvidersPanelProps extends SectionProps {
   /** the page head's Add provider asked for the dialog; the panel opens it once, then calls onAddProviderOpened */
   addProviderRequested?: boolean
   onAddProviderOpened?: () => void
+  gateway: ReturnType<typeof useBifrostProviders>
+  keyProvider: string | null
+  onCloseKeys: () => void
 }
 
-export default function AiProvidersPanel({ notify, addProviderRequested, onAddProviderOpened }: AiProvidersPanelProps) {
+export default function AiProvidersPanel({
+  notify, gateway, addProviderRequested, onAddProviderOpened, keyProvider, onCloseKeys,
+}: AiProvidersPanelProps) {
   const {
     providers,
     shown,
@@ -117,7 +124,8 @@ export default function AiProvidersPanel({ notify, addProviderRequested, onAddPr
     addProvider,
     setBaseUrl,
     removeProvider,
-  } = useBifrostProviders()
+  } = gateway
+  const managedKeys = keyProvider === null ? [] : keys[keyProvider] || []
   const [editing, setEditing] = useState<{ provider: string; key: BifrostKey | null } | null>(null)
   // a first key takes the place of the provider's unset seed key rather than sitting beside it
   const targetId = (e: { provider: string; key: BifrostKey | null }) =>
@@ -131,6 +139,7 @@ export default function AiProvidersPanel({ notify, addProviderRequested, onAddPr
     onAddProviderOpened?.()
   }, [addProviderRequested, onAddProviderOpened])
   const [newProvider, setNewProvider] = useState('')
+  const [builtInChoice, setBuiltInChoice] = useState('')
   const [newBaseUrl, setNewBaseUrl] = useState('')
   const [newCustom, setNewCustom] = useState(false)
   const [newKeyLess, setNewKeyLess] = useState(false)
@@ -216,9 +225,19 @@ export default function AiProvidersPanel({ notify, addProviderRequested, onAddPr
   const closeAddProvider = () => {
     setAddingProvider(false)
     setNewProvider('')
+    setBuiltInChoice('')
     setNewBaseUrl('')
     setNewCustom(false)
     setNewKeyLess(false)
+  }
+
+  const chooseProviderKind = (custom: boolean) => {
+    if (custom === newCustom) return
+    setNewProvider('')
+    setBuiltInChoice('')
+    setNewBaseUrl('')
+    setNewKeyLess(false)
+    setNewCustom(custom)
   }
 
   const customName = newProvider.trim().toLowerCase()
@@ -493,23 +512,15 @@ export default function AiProvidersPanel({ notify, addProviderRequested, onAddPr
               : 'A provider Bifrost already knows by name.'
           }
         >
-          <div className="inline-flex gap-1.5">
-            {(
-              [
-                [false, 'Built-in'],
-                [true, 'Custom (OpenAI-compatible)'],
-              ] as const
-            ).map(([custom, label]) => (
-              <button
-                key={label}
-                type="button"
-                className={`btn ${newCustom === custom ? 'primary' : 'ghost'}`}
-                onClick={() => setNewCustom(custom)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Select
+            label="Provider type"
+            value={newCustom ? 'custom' : 'built-in'}
+            options={[
+              { value: 'built-in', label: 'Built-in' },
+              { value: 'custom', label: 'Custom (OpenAI-compatible)' },
+            ]}
+            onSelect={(kind) => chooseProviderKind(kind === 'custom')}
+          />
         </Field>
         <div className="mt-3.5">
           <Field
@@ -523,20 +534,39 @@ export default function AiProvidersPanel({ notify, addProviderRequested, onAddPr
               ? 'Use lowercase letters, digits and dashes only (40 at most).'
               : null}
           >
-            <input
-              className="field-input"
-              list={newCustom ? undefined : 'bf-providers'}
-              value={newProvider}
-              onChange={(e) => setNewProvider(e.target.value)}
-              placeholder={newCustom ? 'lan-vllm' : 'anthropic'}
-            />
-            <datalist id="bf-providers">
-              {COMMON_PROVIDERS.filter((n) => !providers.some((p) => p.name === n)).map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
+            {newCustom ? (
+              <TextInput
+                value={newProvider}
+                onChange={(e) => setNewProvider(e.target.value)}
+                placeholder="lan-vllm"
+              />
+            ) : (
+              <Select
+                label="Provider name"
+                value={builtInChoice}
+                placeholder="Select a provider"
+                searchable
+                options={[
+                  ...COMMON_PROVIDERS.map((name) => ({ value: name, label: name })),
+                  { value: OTHER_BUILT_IN, label: 'Other built-in provider…' },
+                ]}
+                onSelect={(value) => {
+                  if (value === builtInChoice) return
+                  setBuiltInChoice(value)
+                  setNewProvider(value === OTHER_BUILT_IN ? '' : value)
+                  setNewBaseUrl('')
+                }}
+              />
+            )}
           </Field>
         </div>
+        {!newCustom && builtInChoice === OTHER_BUILT_IN && (
+          <div className="mt-3.5">
+            <Field label="Built-in identifier">
+              <TextInput value={newProvider} onChange={(e) => setNewProvider(e.target.value)} />
+            </Field>
+          </div>
+        )}
         {(newCustom || BASE_URL_PROVIDERS.includes(newProvider.trim().toLowerCase())) && (
           <div className="mt-3.5">
             <BaseUrlField value={newBaseUrl} onChange={setNewBaseUrl} required={newCustom} />
@@ -572,6 +602,43 @@ export default function AiProvidersPanel({ notify, addProviderRequested, onAddPr
             onClick={() => { setEditing({ provider: pickProvider!, key: null }); setPickProvider(null) }}
           >
             Continue
+          </button>
+        </div>
+      </Popup>
+
+      <Popup open={keyProvider !== null} onClose={onCloseKeys} title={`Keys · ${keyProvider ?? ''}`} width={440}>
+        {managedKeys.length ? (
+          <ul className="aim-provider-key-list">
+            {managedKeys.map((key) => (
+              <li key={key.id}>
+                <span>{key.name}{key.enabled === false && <small> · Disabled</small>}</span>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  aria-label={`Edit key ${key.name}`}
+                  onClick={() => {
+                    if (!keyProvider) return
+                    onCloseKeys()
+                    setEditing({ provider: keyProvider, key })
+                  }}
+                >
+                  Edit
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-tx-2">No keys configured for this provider.</p>}
+        <div className="flex justify-end mt-5">
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              if (!keyProvider) return
+              onCloseKeys()
+              setEditing({ provider: keyProvider, key: null })
+            }}
+          >
+            <Icon name="plus" /> Add key
           </button>
         </div>
       </Popup>

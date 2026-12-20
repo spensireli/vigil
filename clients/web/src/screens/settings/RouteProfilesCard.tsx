@@ -55,6 +55,8 @@ export default function RouteProfilesCard({ notify }: SectionProps) {
   const [data, setData] = useState<RouteProfiles | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [every, setEvery] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [visited, setVisited] = useState(false)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -66,7 +68,7 @@ export default function RouteProfilesCard({ notify }: SectionProps) {
       setFailed(detailOf(e, 'Could not load the request shapes.'))
     }
   }, [every])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { if (visited) void load() }, [load, visited])
 
   // One action, one call; a refusal's reason is the server's.
   const act = async (call: () => Promise<unknown>, done: string) => {
@@ -94,43 +96,56 @@ export default function RouteProfilesCard({ notify }: SectionProps) {
       id="route-profiles"
       title="Request shapes by route"
       desc="How Vigil words its requests to each route this site serves. What you set here wins over what Vigil ships, and an upgrade never changes it."
+      actions={
+        <button
+          type="button"
+          className="btn ghost"
+          aria-expanded={open}
+          aria-controls="route-profiles-content"
+          onClick={() => { setVisited(true); setOpen(!open) }}
+        >
+          <Icon name={open ? 'chevD' : 'chevR'} /> {open ? 'Hide' : 'Show'}
+        </button>
+      }
     >
-      {failed && <EmptyState error compact icon="alert" title="Couldn’t load the request shapes" body={failed} />}
-      {!data && !failed && <EmptyState loading compact icon="sparkle" title="Loading request shapes…" />}
-      {data && (
-        <div className="rp">
-          {data.site_error && (
-            <div className="aim-banner" role="alert">
-              <Icon name="alert" />
-              <span>
-                Your site layer can’t be used, so every route runs on the shipped profile. {data.site_error}
-              </span>
-            </div>
-          )}
-          {data.learned_error && (
-            <div className="aim-banner" role="alert">
-              <Icon name="alert" />
-              <span>{data.learned_error}</span>
-            </div>
-          )}
+      <div id="route-profiles-content" hidden={!open}>
+        {failed && <EmptyState error compact icon="alert" title="Couldn’t load the request shapes" body={failed} />}
+        {!data && !failed && <EmptyState loading compact icon="sparkle" title="Loading request shapes…" />}
+        {data && (
+          <div className="rp">
+            {data.site_error && (
+              <div className="aim-banner" role="alert">
+                <Icon name="alert" />
+                <span>
+                  Your site layer can’t be used, so every route runs on the shipped profile. {data.site_error}
+                </span>
+              </div>
+            )}
+            {data.learned_error && (
+              <div className="aim-banner" role="alert">
+                <Icon name="alert" />
+                <span>{data.learned_error}</span>
+              </div>
+            )}
 
-          {data.routes.length === 0 && (
-            <p className="aim-replay-line">No served route has an entry, a learned step-down or an assigned agent yet.</p>
-          )}
-          {data.routes.map((r) => (
-            <RouteBlock key={r.route} route={r} data={data} canEdit={canEdit} busy={busy} act={act} ask={setAsk} />
-          ))}
-          <div className="rp-more">
-            <button className="btn ghost" onClick={() => setEvery((v) => !v)}>
-              <Icon name={every ? 'chevD' : 'chevR'} />
-              {every ? 'Show only routes in use or with an entry' : `Show all ${data.served_total} served routes`}
-            </button>
+            {data.routes.length === 0 && (
+              <p className="aim-replay-line">No served route has an entry, a learned step-down or an assigned agent yet.</p>
+            )}
+            {data.routes.map((r) => (
+              <RouteBlock key={r.route} route={r} data={data} canEdit={canEdit} busy={busy} act={act} ask={setAsk} />
+            ))}
+            <div className="rp-more">
+              <button className="btn ghost" onClick={() => setEvery((v) => !v)}>
+                <Icon name={every ? 'chevD' : 'chevR'} />
+                {every ? 'Show only routes in use or with an entry' : `Show all ${data.served_total} served routes`}
+              </button>
+            </div>
+
+            <SiteEntries data={data} canEdit={canEdit} busy={busy} ask={setAsk} />
+            <SiteText data={data} canEdit={canEdit} act={act} />
           </div>
-
-          <SiteEntries data={data} canEdit={canEdit} busy={busy} ask={setAsk} />
-          <SiteText data={data} canEdit={canEdit} act={act} />
-        </div>
-      )}
+        )}
+      </div>
       <ConfirmDialog
         open={ask !== null}
         title={ask?.title}
@@ -155,14 +170,15 @@ type Common = {
 function RouteBlock({ route, data, canEdit, busy, act, ask }: Common & { route: Route; data: RouteProfiles }) {
   const { provider, model } = route
   return (
-    <section className="rp-route" aria-label={`Request shapes for ${route.route}`}>
-      <div className="rp-head">
+    <details className="rp-route">
+      <summary className="rp-head">
+        <Icon name="chevR" size={14} />
         <span className="rp-name">{route.route}</span>
         {route.components.map((c) => (
           <span key={c} className="aim-default-chip">{COMPONENT_LABELS[c]?.label ?? c}</span>
         ))}
         {route.on_step_down && <span className="rp-down">Running on a step-down</span>}
-      </div>
+      </summary>
       <div className="table-wrap">
         <table className="tbl rp-table">
           <thead>
@@ -191,7 +207,7 @@ function RouteBlock({ route, data, canEdit, busy, act, ask }: Common & { route: 
           </table>
         </div>
       )}
-    </section>
+    </details>
   )
 }
 

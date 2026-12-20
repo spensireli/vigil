@@ -20,6 +20,7 @@ import AiBudgetsPanel, { SPENDING_CARD_ID } from './AiBudgetsPanel'
 import AiSpendPanel, { SPEND_CARD_ID } from './AiSpendPanel'
 import AiModelsOverview, { AGENT_MODEL_TABLE_ID } from './AiModelsOverview'
 import RouteProfilesCard from './RouteProfilesCard'
+import { useBifrostProviders } from './useBifrost'
 import {
   AI_OPS_DEFAULTS,
   useAiOperations,
@@ -43,6 +44,8 @@ export default function AiConfigSection({ notify }: SectionProps) {
   const [searchParams] = useSearchParams()
   const query = searchParams.get('tab')
   const [catalogue, setCatalogue] = useState(query === 'catalogue')
+  const gateway = useBifrostProviders()
+  const [keyProvider, setKeyProvider] = useState<string | null>(null)
 
   const page = useRef<HTMLDivElement>(null)
   useAlignOnSettle((query && SCROLLS_TO[query]) || null, page)
@@ -63,9 +66,16 @@ export default function AiConfigSection({ notify }: SectionProps) {
         actions={<button className="btn primary" onClick={() => setAddProvider(true)}><Icon name="plus" /> Add provider</button>}
       />
       <div ref={page} className="settings-content-inner flex flex-col gap-4">
-        <AiModelsOverview notify={notify} />
+        <AiModelsOverview notify={notify} gateway={gateway} onManageKeys={setKeyProvider} />
         <RouteProfilesCard notify={notify} />
-        <AiProvidersPanel notify={notify} addProviderRequested={addProvider} onAddProviderOpened={opened} />
+        <AiProvidersPanel
+          notify={notify}
+          gateway={gateway}
+          addProviderRequested={addProvider}
+          onAddProviderOpened={opened}
+          keyProvider={keyProvider}
+          onCloseKeys={() => setKeyProvider(null)}
+        />
         <AiBudgetsPanel notify={notify} />
         <AiSpendPanel />
         <AdvancedPanel notify={notify} />

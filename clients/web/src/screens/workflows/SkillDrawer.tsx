@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { HoldButton } from '../../shared/HoldButton'
 import { Icon } from '../../shared/icons'
-import { OverlayPortal, Popup } from '../../shared/ui'
+import { Popup } from '../../shared/ui'
 import { skillsApi, skillsManagedText, type ApiSkillDetail, type ApiSkillScanDetail, type ApiSkillTest } from '../../services/skillsApi'
 import { skillUsageText, type Skill } from '../../data/appData'
 import { SkillLibraryDialog } from './SkillLibraryDialog'
@@ -81,14 +81,6 @@ export function SkillDrawer({
   // A repo-installed skill's repo commit now, checked when the panel opens; null until known.
   const [latest, setLatest] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   useEffect(() => {
     if (name === null) return
@@ -192,7 +184,7 @@ export function SkillDrawer({
       .finally(() => setAiBusy(false))
   }
 
-  // The drawer scrolls and the panel sits below the fields: bring it into view when a run starts and when it lands.
+  // The editor scrolls; reveal the results below the fields when a test starts or finishes.
   useEffect(() => {
     if (testing || test || testError) panel.current?.scrollIntoView?.({ block: 'nearest' })
   }, [testing, test, testError])
@@ -236,27 +228,10 @@ export function SkillDrawer({
   const err = (text: string) => <span className="text-[12px]" style={{ color: 'var(--crit)' }}>{text}</span>
 
   return (
-    <OverlayPortal>
-      <div className="vg-side-scrim" onMouseDown={onClose}>
-        <aside
-          className="vg-side-panel"
-          role="dialog"
-          aria-label={creating ? 'Build a skill' : `Edit ${name}`}
-          onMouseDown={(event) => event.stopPropagation()}
-        >
-          <div className="flex items-start gap-3">
-            <span className="flex flex-col gap-[3px] grow min-w-0">
-              <span className="text-[20px] font-bold leading-[1.25] tracking-[-0.2px] text-tx break-words">
-                {creating ? 'Build a skill' : `Skill · ${name}`}
-              </span>
-              {ready && <span className="vg-side-hint">{subtitle}</span>}
-            </span>
-            <button type="button" className="vg-side-close" aria-label="Close" onClick={onClose}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
-              </svg>
-            </button>
-          </div>
+    <>
+      <Popup open centered onClose={onClose} title={<span className="break-words">{creating ? 'Build a skill' : `Skill · ${name}`}</span>} width={760}>
+        <div className="sk-editor flex min-w-0 flex-col gap-4">
+          {ready && <span className="vg-side-hint">{subtitle}</span>}
           {loadError && <div className="text-[12.5px]" style={{ color: 'var(--crit)' }}>{loadError}</div>}
           {!ready && !loadError && <p className="text-[13px] text-tx-3">Loading skill…</p>}
           {ready && (
@@ -290,7 +265,6 @@ export function SkillDrawer({
                     id="vg-s-describe"
                     className="vg-side-input"
                     rows={2}
-                    autoFocus
                     value={aiText}
                     placeholder="e.g. Decides whether a reported login from a new country is the user travelling or a stolen account."
                     onChange={(e) => setAiText(e.target.value)}
@@ -314,7 +288,6 @@ export function SkillDrawer({
                   disabled={nameLocked}
                   autoComplete="off"
                   placeholder={creating ? 'lowercase-with-hyphens' : undefined}
-                  autoFocus={creating && !canDescribe}
                   onChange={(e) => setSkillName(e.target.value)}
                 />
                 <span className="vg-side-hint">Lower case and hyphens, 64 characters at most</span>
@@ -442,12 +415,12 @@ export function SkillDrawer({
               </div>
             </>
           )}
-        </aside>
-      </div>
+        </div>
+      </Popup>
       {updating && source && name && (
         <SkillLibraryDialog name={name} label={source.label} onClose={() => setUpdating(false)} onUpdated={onSaved} />
       )}
-    </OverlayPortal>
+    </>
   )
 }
 
@@ -460,14 +433,15 @@ export function SkillDeleteModal({
   skill: Skill
   onClose: () => void
   onDeleted: () => void
-  /** Delete the skill's whole library with no choice offered: the library card's own delete. */
+  /** Delete the skill's source and all installed members, with no per-skill choice. */
   wholeLibrary?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Only a skill that came with others from a repo offers the whole library.
-  const library = skill.library && skill.library.skills > 1 ? skill.library : null
+  // An explicit source delete also works when only one member is installed.
+  const library = skill.library && (wholeLibrary || skill.library.skills > 1) ? skill.library : null
   const [whole, setWhole] = useState(wholeLibrary && library !== null)
+  const count = library ? `${library.skills} ${library.skills === 1 ? 'skill' : 'skills'}` : ''
 
   const del = () => {
     setBusy(true)
@@ -478,10 +452,14 @@ export function SkillDeleteModal({
   }
 
   return (
-    <Popup open onClose={onClose} title={wholeLibrary && library ? 'Delete library' : 'Delete skill'} width={library ? 560 : 460}>
+    <Popup open onClose={onClose} dismissible={!busy} title={wholeLibrary && library ? 'Delete skill source' : 'Delete skill'} width={library ? 560 : 460}>
       <div className="flex flex-col gap-3.5">
         {library && wholeLibrary ? (
-          <p className="text-[13px] text-tx-2 leading-[1.5]">Delete all <strong>{library.skills} skills</strong> from <strong>{library.label}</strong>? Vigil stops tracking the repo.</p>
+          <p className="text-[13px] text-tx-2 leading-[1.5]">
+            Delete <strong>{library.label}</strong>{library.ref && ` at ${library.ref}`}{library.path && ` · ${library.path}`} as a skill source?
+            This permanently removes <strong>{count}</strong> installed from this source, including any local edits.
+            Agents will no longer be offered these skills. The remote repository won’t change.
+          </p>
         ) : library ? (
           <>
             <p className="text-[13px] text-tx-2 leading-[1.5]"><strong>{skill.name}</strong> came from <strong>{library.label}</strong>.</p>
@@ -508,8 +486,8 @@ export function SkillDeleteModal({
         )}
         {error && <div className="text-[12.5px]" style={{ color: 'var(--crit)' }}>{error}</div>}
         <div className="flex justify-end gap-2.5 pt-1">
-          <button className="btn ghost" onClick={onClose}>Cancel</button>
-          <HoldButton label={whole && library ? `Delete ${library.skills} skills` : 'Delete'} disabled={busy} onConfirm={del} />
+          <button className="btn ghost" disabled={busy} onClick={onClose}>Cancel</button>
+          <HoldButton label={whole && library ? `Delete ${count}` : 'Delete'} disabled={busy} onConfirm={del} />
         </div>
       </div>
     </Popup>

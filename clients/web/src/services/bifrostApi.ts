@@ -218,7 +218,7 @@ export interface BifrostVirtualKeyWrite {
 
 /** Providers Bifrost knows that a SOC deployment reaches for. Free-text in the
     UI (an unknown name comes back as Bifrost's own error), so this is only the
-    datalist of suggestions, not a fixed enum. */
+    list of suggestions, not a fixed enum. */
 export const COMMON_PROVIDERS = [
   'anthropic',
   'openai',

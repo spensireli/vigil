@@ -33,10 +33,9 @@ button.aim-model-chip:hover { border-color: var(--ac); color: var(--tx0); }
   background: var(--bg1);
   min-width: 0;
 }
-.aim-card.default { border-color: var(--ac); background: var(--ac-bg); }
 .aim-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.aim-card-name { font-size: 14px; font-weight: 700; color: var(--tx0); overflow-wrap: anywhere; }
-.aim-card-name small { font-size: 14px; font-weight: 500; color: var(--tx2); }
+.aim-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; color: var(--tx0); overflow-wrap: anywhere; }
+.aim-card-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .aim-card-keys { font-size: 12px; line-height: 1.45; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aim-card-where { font-size: 12px; font-weight: 600; color: var(--tx1); }
 .aim-card-where.your_cloud { color: var(--good); }
@@ -47,7 +46,16 @@ button.aim-model-chip:hover { border-color: var(--ac); color: var(--tx0); }
 .aim-statement { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .aim-statement > .field { align-self: stretch; }
 
+.aim-provider-key-list { margin: 0; padding: 0; list-style: none; }
+.aim-provider-key-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--ln0); overflow-wrap: anywhere;
+}
+.aim-provider-key-list small { color: var(--tx2); }
+
 .aim-table tbody td { white-space: normal; vertical-align: middle; }
+.aim-table .aim-who + .aim-note, .aim-model-text .aim-note { line-height: 1.45; }
+.aim-table .aim-who + .aim-note { margin-top: 3px; }
 /* unlayered, so it beats the hide rule outright: leave a hidden (.col-low) column alone */
 .aim-table :is(th, td):not(.col-low) { padding-left: 10px; padding-right: 10px; }
 .aim-model { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -59,7 +67,7 @@ button.aim-model-chip:hover { border-color: var(--ac); color: var(--tx0); }
 .aim-fallback .field-select { padding: 7px 7px 7px 9px; gap: 4px; font-size: 12px; }
 .aim-fallback .field-select > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .aim-model-text { display: flex; flex-direction: column; min-width: 0; }
-.aim-model-name { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--tx0); overflow-wrap: anywhere; }
+.aim-model-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--tx0); overflow-wrap: anywhere; }
 .aim-default-chip {
   display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px;
   background: var(--bg3); color: var(--tx2); font-size: 10px; font-weight: 700; flex: 0 0 auto;
@@ -207,6 +215,12 @@ button.aim-model-chip:hover { border-color: var(--ac); color: var(--tx0); }
   padding: 14px; border-radius: 14px; border: 1px solid var(--ln0); background: var(--bg1);
 }
 .rp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+details.rp-route { padding: 10px 14px; }
+summary.rp-head { cursor: pointer; list-style: none; }
+summary.rp-head::-webkit-details-marker { display: none; }
+summary.rp-head > svg { flex: 0 0 auto; color: var(--tx2); }
+.rp-route[open] > summary > svg { transform: rotate(90deg); }
+details.rp-route > .table-wrap { margin-top: 10px; }
 .rp-name { font-size: 14px; font-weight: 700; color: var(--tx0); overflow-wrap: anywhere; }
 .rp-down {
   display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px;
