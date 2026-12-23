@@ -64,6 +64,9 @@ class Case(Base):
     # Agreement leaves a marked Case out. One column is the whole mark.
     recheck_mark: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
 
+    # Human incident attestations and references to existing case records.
+    incident_workflow: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+
     # Tags (array of strings)
     tags: Mapped[List[str]] = mapped_column(ARRAY(String), nullable=True, default=list)
 

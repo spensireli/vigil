@@ -592,10 +592,12 @@ class ApprovalService:
                     reversibility=stored_reversibility(effect_class),
                     idempotency_key=key,
                 )
+                if row.action_type in CONTAINMENT_TYPES:
+                    _prepare_incident_proposal(session, row)
                 session.add(row)
                 session.flush()
                 pending = _row_to_pending(row)
-                if status == ActionStatus.PENDING.value:
+                if pending.status == ActionStatus.PENDING.value:
                     _trail_request(session, row, effect_class)
             logger.info("Created action %s: %s", action_id, title)
             return pending, True
@@ -713,6 +715,16 @@ class ApprovalService:
                     logger.warning("Action %s not found", action_id)
                     return None
                 _refuse_unreadable(row)
+                if row.action_type in CONTAINMENT_TYPES and _incident_needs_person(
+                    session, row, approved_by_principal_id
+                ):
+                    if approved_by_principal_id in (None, "system"):
+                        return None
+                    from core.cases.incident_workflow import IncidentRefused
+
+                    raise IncidentRefused(
+                        "Incident containment requires a person approving in the console."
+                    )
                 retry = row.action_type in CONTAINMENT_TYPES and (
                     row.status == ActionStatus.FAILED.value
                     or (row.status == ActionStatus.APPROVED.value and _stale_run(row))
@@ -1897,6 +1909,131 @@ def _locked(session, action_ids: Iterable[str]) -> List[ApprovalActionRow]:
     """Lock rows one by one in ascending id order, so closers never cross."""
     rows = (_lock_row(session, one) for one in sorted(set(action_ids)))
     return [row for row in rows if row is not None]
+
+
+def _prepare_incident_proposal(session, row):
+    from core.cases.incident_workflow import IncidentRefused
+
+    action = _row_to_pending(row)
+    cases = _case_ids_for_action(action, *_case_lookups([action], session)[:3])
+    if not cases:
+        return
+    # Serialize newly proposed acts with declaration and closure. Close also
+    # locks the existing approval rows, but a new row would escape that set.
+    for case in session.scalars(
+        select(Case)
+        .where(Case.case_id.in_(cases))
+        .order_by(Case.case_id)
+        .with_for_update()
+    ):
+        if case.incident_workflow is None:
+            continue
+        if case.status == CLOSED:
+            raise IncidentRefused(
+                "Reopen the incident before proposing a new containment on it."
+            )
+        row.requires_approval = True
+        row.status = ActionStatus.PENDING.value
+
+
+def _incident_needs_person(session, row, principal_id):
+    from core.auth.current_user import DEV_MODE
+    from core.cases.agent_closure import current_http_actor
+    from core.storage.models import Principal
+
+    action = _row_to_pending(row)
+    cases = _case_ids_for_action(action, *_case_lookups([action], session)[:3])
+    if not cases or not session.scalar(
+        select(Case.case_id)
+        .where(Case.case_id.in_(cases), Case.incident_workflow.isnot(None))
+        .limit(1)
+    ):
+        return False
+    principal = session.get(Principal, principal_id) if principal_id else None
+    if (
+        principal is None
+        or principal.kind != "person"
+        or principal.deleted_at is not None
+    ):
+        return True
+    actor = current_http_actor()
+    return not (
+        DEV_MODE
+        or (
+            actor
+            and actor.person
+            and actor.via == "cookie"
+            and actor.principal_id == principal_id
+        )
+    )
+
+
+def incident_containments(session, case_id: str, *, lock: bool = False):
+    """Stored act rows only: no vendor calls. Resolve links as close does.
+
+    Return None if a decision holds a row during closure review. The caller
+    must retry rather than let settlement skip an act it just acknowledged.
+    """
+    from core.auth.permissions import may_read_case
+
+    rows = list(
+        session.scalars(
+            select(ApprovalActionRow)
+            .where(ApprovalActionRow.action_type.in_(CONTAINMENT_TYPES))
+            .order_by(ApprovalActionRow.action_id)
+        )
+    )
+    actions = [_row_to_pending(row) for row in rows]
+    links = _case_lookups(actions, session)[:3]
+    resolved = {
+        a.action_id: ids
+        for a in actions
+        if case_id in (ids := _case_ids_for_action(a, *links))
+    }
+    if lock:
+        rows = _locked(session, resolved)
+        if len(rows) != len(resolved):
+            return None
+        actions = [_row_to_pending(row) for row in rows]
+        links = _case_lookups(actions, session)[:3]
+        resolved = {
+            a.action_id: ids
+            for a in actions
+            if case_id in (ids := _case_ids_for_action(a, *links))
+        }
+    actions = [row for row in rows if row.action_id in resolved]
+    statuses = (
+        dict(
+            session.query(Case.case_id, Case.status).filter(
+                Case.case_id.in_({cid for ids in resolved.values() for cid in ids})
+            )
+        )
+        if resolved
+        else {}
+    )
+    hidden = (
+        {
+            c.case_id
+            for c in session.scalars(select(Case).where(Case.case_id.in_(statuses)))
+            if not may_read_case(c)
+        }
+        if statuses
+        else set()
+    )
+    return [
+        (
+            (
+                a,
+                all(
+                    cid == case_id or statuses.get(cid) == CLOSED
+                    for cid in resolved[a.action_id]
+                ),
+            )
+            if not hidden.intersection(resolved[a.action_id])
+            else (None, False)
+        )
+        for a in actions
+    ]
 
 
 # Why the system undoes an act with an end time (#6359): its case closed.

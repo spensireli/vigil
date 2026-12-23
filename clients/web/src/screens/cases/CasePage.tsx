@@ -26,6 +26,7 @@ import { ContainmentTargets } from '../../shared/containment'
 import { StepScore } from '../../shared/StepScore'
 import { canApprove, chosenCandidate, containmentOf, undoable, type Containment } from '../../shared/containmentRead'
 import { CaseContainments } from './CaseContainments'
+import { IncidentWorkflow } from './IncidentWorkflow'
 import { RunModal, type RunSeed } from '../workflows/WorkflowsScreen'
 import { Icon } from '../../shared/icons'
 import { useToast } from '../../shell/toast'
@@ -1384,6 +1385,7 @@ export function CasePage({
   const recStatusTicket = useRef(0)
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [declaredIncident, setDeclaredIncident] = useState<string | null>(null)
   const [disagreeing, setDisagreeing] = useState(false)
   // This session's review of an agent's closure; the re-close makes the person the closer, so the buttons go.
   const [assessed, setAssessed] = useState<'Agreed' | 'Disagreed' | null>(null)
@@ -2067,7 +2069,7 @@ export function CasePage({
                 {onRestrict && canWrite && (
                   <button type="button" className="btn" onClick={onRestrict} disabled={busy}>{c.restricted ? 'Readers' : 'Restrict'}</button>
                 )}
-                {canWrite && !closed && <button type="button" className="btn primary" onClick={() => setClosing(true)}>Close case</button>}
+                {canWrite && !closed && (declaredIncident !== id ? <button type="button" className="btn primary" onClick={() => setClosing(true)}>Close case</button> : <button type="button" className="btn" onClick={() => { chooseTab('Summary'); requestAnimationFrame(() => document.getElementById(`incident-workflow-${id}`)?.scrollIntoView()) }}>Incident close review</button>)}
               </div>
             </div>
             <RecordOutageBanner />
@@ -2135,6 +2137,7 @@ export function CasePage({
 
       <div className="case-stage">
         <div className="detail-body" key={tab}>
+          {tab === 'Summary' && phase === 'ready' && <IncidentWorkflow key={id} id={id} canWrite={canWrite} closed={closed} onDeclared={setDeclaredIncident} onChanged={() => { void loadNeeds(); afterClose(); onChanged() }} />}
           {tab === 'Summary' && (
             closed ? (
               <>

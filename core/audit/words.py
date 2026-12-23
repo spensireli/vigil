@@ -613,6 +613,7 @@ _SAID: dict[str, str | Callable[[Mapping[str, Any]], str]] = {
     "case.watcher.add": "Added a watcher to the case",
     "case.watcher.remove": "Removed a watcher from the case",
     "case.escalate": "Escalated the case",
+    "case.incident": "Recorded an incident workflow decision",
     "case.close": "Closed the case",
     "case.create": "Opened the case",
     "team.created": "Created a team",

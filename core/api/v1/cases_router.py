@@ -26,10 +26,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from core.audit import outside, trail
+from core.auth.acting import acts_as_person
 from core.auth.current_user import get_current_user
-from core.auth.permissions import deny_unless, may_read_case, permission_gate
+from core.auth.permissions import (
+    deny_unless,
+    may_read_case,
+    permission_gate,
+    resolve_signed_in_user,
+)
 from core.cases import (
     case_journal_service,
+    incident_workflow,
     case_readers,
     case_records_service,
     case_trail,
@@ -43,6 +50,8 @@ from core.cases.assignee import (
     with_owner_state,
 )
 from core.cases.case_evidence_service import CaseEvidenceService
+from core.cases.case_records_service import readable_case
+from core.cases.incident_commands import IncidentCommand
 from core.cases.case_handoff import (
     assignee_needs_assign,
     claim_case,
@@ -1264,6 +1273,45 @@ def get_case_rules(case_id: str, session: UnitOfWorkSession):
         .order_by(Finding.timestamp.desc(), Finding.finding_id)
     ).all()
     return catalog.case_rules(session, rows)
+
+
+@router.get("/{case_id}/incident-workflow", **_BETA)
+def get_incident_workflow(case_id: str, session: UnitOfWorkSession):
+    return incident_workflow.view(session, readable_case(session, case_id))
+
+
+@router.post("/{case_id}/incident-workflow", dependencies=_CASES_WRITE, **_BETA)
+def update_incident_workflow(
+    case_id: str,
+    data: IncidentCommand,
+    session: UnitOfWorkSession,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(resolve_signed_in_user),
+):
+    readable_case(session, case_id)
+    if not acts_as_person(current_user, session):
+        raise HTTPException(
+            status_code=403,
+            detail="Incident decisions require a person in the console.",
+        )
+    if data.command in (
+        "declare",
+        "escalate",
+        "containment",
+        "criteria",
+        "handoff",
+        "task",
+    ):
+        deny_unless(current_user.user_id, "cases.assign", session)
+    result = incident_workflow.apply(session, case_id, current_user, data)
+    if data.command == "close":
+        background_tasks.add_task(
+            _sync_upstream_status,
+            case_id,
+            "closed",
+            _sync_actor(session, current_user.username),
+        )
+    return result
 
 
 @router.get("/{case_id}/evidence", response_model=CaseEvidenceListResponse)

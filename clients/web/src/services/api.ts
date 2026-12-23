@@ -364,6 +364,11 @@ export const recheckReviewApi = {
   openCase: (id: number) => api.post<{ case_id: string }>(`/recheck-review/${id}/case`),
 }
 
+export const incidentApi = {
+  read: <T>(id: string, signal?: AbortSignal) => api.get<T>(`/cases/${id}/incident-workflow`, { signal }),
+  record: <T>(id: string, data: Record<string, unknown>) => api.post<T>(`/cases/${id}/incident-workflow`, data),
+}
+
 export const casesApi = {
   getAll: (params?: {
     state?: string

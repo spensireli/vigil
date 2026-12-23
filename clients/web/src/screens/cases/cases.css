@@ -905,6 +905,43 @@
 .case-page .watch-link { align-self: flex-start; flex-shrink: 0; }
 .case-page .case-stopped .watch-link { margin-left: auto; align-self: center; }
 
+.case-page .case-card.incident-workflow { gap: 12px; }
+.incident-workflow h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.incident-workflow h3 > button { min-height: 28px; padding: 3px 9px; }
+.incident-workflow h4 { margin-block: .65rem .3rem; }
+.ir-impact { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 16px; }
+.ir-impact p { margin: 3px 0 0; font-size: 14px; }
+.ir-kicker, .ir-status dt { font-size: 11px; font-weight: 650; letter-spacing: .035em; text-transform: uppercase; color: var(--tx1); }
+.ir-asset { font-size: 12px; color: var(--tx1); }
+.ir-status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.ir-status > div, .ir-next { border: 1px solid var(--card-ln); border-radius: 8px; padding: 9px 11px; background: var(--stack-bg); overflow-wrap: anywhere; }
+.ir-status dd { margin: 3px 0 0; color: var(--tx1); font-size: 12px; }
+.ir-status dt + dd { color: var(--tx0); font-size: 14px; font-weight: 650; }
+.ir-status dt + dd.good { color: var(--good); }
+.ir-status dt + dd.ask { color: var(--ask, var(--poor)); }
+.ir-detail-link { font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.ir-next { display: grid; gap: 4px; font-size: 13px; }
+.ir-next span { color: var(--tx1); }
+.ir-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.ir-details > details, .ir-evidence { border-block-start: 1px solid var(--card-ln); padding-block: 6px; min-width: 0; }
+.ir-details > details[open] { grid-column: 1 / -1; }
+.incident-workflow details > summary { cursor: pointer; font-weight: 550; }
+.ir-details details p, .ir-evidence details p { margin-block: 5px; }
+.ir-evidence > details { margin: 5px 0 0 14px; }
+@container (max-width: 760px) {
+  .ir-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 390px) {
+  .ir-status, .ir-details { grid-template-columns: minmax(0, 1fr); }
+}
+.incident-workflow ul { padding-inline-start: 1.35rem; }
+.incident-workflow li { margin-block: .35rem; }
+.incident-workflow form { display: grid; gap: .5rem; margin-block: .75rem; max-width: 42rem; }
+.incident-workflow form label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.incident-workflow input:not([type=checkbox]), .incident-workflow textarea { flex: 1 1 15rem; }
+.incident-workflow pre { overflow: auto; max-height: 14rem; }
+.incident-workflow details:target { outline: 1px solid currentColor; }
+
 .case-page .case-stage { display: flex; flex: 1; min-height: 120px; } /* the tab's floor while a thread is open; hiding the thread gives it the rest */
 .case-page .case-mark { display: inline-flex; vertical-align: middle; margin-left: 6px; color: var(--tx2); }
 .case-page .case-fold > summary { cursor: pointer; font-weight: 600; margin: 4px 0; }

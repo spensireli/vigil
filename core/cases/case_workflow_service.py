@@ -413,6 +413,7 @@ class CaseWorkflowService:
         by_model: bool = False,
         take_ownership: bool = True,
         step_score: Optional[dict] = None,
+        incident_review=None,
     ):
         """Mark a case closed and record its closure metadata.
 
@@ -479,11 +480,16 @@ class CaseWorkflowService:
         from core.cases.case_sla_service import CaseSLAService
         from core.storage.models import CaseClosureInfo
 
-        case = session.query(Case).filter(Case.case_id == case_id).first()
+        from core.cases.incident_workflow import guard_close, locked_case
+
+        case = locked_case(session, case_id)
         if not case:
             return None
 
         category = ClosureCategory(closure_category)
+        guard_close(
+            session, case, category, closed_by, incident_review, by_model=by_model
+        )
         principal, actor_text = actor_identity(session, closed_by)
         stored_by = principal or actor_text
         channel = close_channel()
@@ -647,6 +653,13 @@ class CaseWorkflowService:
             # The draw does not outlive the determination it was taken from.
             closure.sampled_at = None
             closure.false_positive_cause = None
+        case = session.get(Case, case_id)
+        if case is not None and case.incident_workflow is not None:
+            case.incident_workflow = {
+                k: v
+                for k, v in case.incident_workflow.items()
+                if k not in ("criteria", "handoff", "close_review", "checks")
+            } | {"checks": {}}
         move_reopened_archived_team(session, case_id)
         from core.response.approval_service import reopen_settled
 
@@ -696,6 +709,15 @@ class CaseWorkflowService:
                 raise NotFoundError(f"Source case {source_case_id} not found")
             if source.team_id != target.team_id:
                 require_merge_source(session, merged_by, source.team_id)
+            from core.cases.incident_workflow import IncidentRefused
+
+            if (
+                source.incident_workflow is not None
+                or target.incident_workflow is not None
+            ):
+                raise IncidentRefused(
+                    "Declared incidents cannot be merged; link the cases instead."
+                )
             case_readers.merge_readers(
                 session,
                 target,
